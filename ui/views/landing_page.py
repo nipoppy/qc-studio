@@ -1,5 +1,7 @@
 """Landing page component for QC-Studio UI."""
 
+import re
+from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
@@ -18,6 +20,7 @@ from constants import (
     MAX_MONTAGE_GRID_SIZE,
     QC_DEDUP_KEYS,
     SESSION_KEYS,
+    PREVIEW_DF_ROWS,
 )
 from managers.session_manager import SessionManager
 from models import QCRecord
@@ -150,32 +153,73 @@ def _list_resume_files(out_dir: str) -> tuple[Path | None, list[Path]]:
         return resolved_base, []
 
     seen: set[Path] = set()
-    candidates: list[Path] = []
+    status_files: list[Path] = []
     patterns = ["*_qc_status.tsv", "*_status.tsv"]
     for pattern in patterns:
         for path in resolved_base.glob(pattern):
             if path.is_file() and path not in seen:
                 seen.add(path)
-                candidates.append(path)
+                status_files.append(path)
 
+    checkpoint_files: list[Path] = []
     checkpoint_dir = resolved_base / "checkpoints"
     if checkpoint_dir.exists() and checkpoint_dir.is_dir():
         for path in checkpoint_dir.glob("*.tsv"):
             if path.is_file() and path not in seen:
                 seen.add(path)
-                candidates.append(path)
+                checkpoint_files.append(path)
 
-    candidates.sort(key=lambda p: p.stat().st_mtime if p.exists() else 0.0, reverse=True)
-    return resolved_base, candidates
+    # Status files stay at the top (newest first); checkpoints follow, newest first by filename timestamp.
+    status_files.sort(key=_mtime_or_epoch, reverse=True)
+    checkpoint_files.sort(key=lambda p: _checkpoint_stamp(p) or datetime.fromtimestamp(_mtime_or_epoch(p)), reverse=True)
+    return resolved_base, status_files + checkpoint_files
+
+
+# Matches the stamp written by qc_viewer._default_qc_checkpoint_path, e.g. "..._checkpoint_20261012T143005Z.tsv",
+# including derived files with a trailing suffix such as "..._checkpoint_20261012T143005Z_transformed.tsv".
+_CHECKPOINT_STAMP_RE = re.compile(r"_checkpoint_(\d{8}T\d{6})Z?(?:_[^/]*)?\.tsv$")
+
+
+def _mtime_or_epoch(path: Path) -> float:
+    """File modification time, or 0.0 when the file cannot be stat'ed."""
+    try:
+        return path.stat().st_mtime
+    except OSError:
+        return 0.0
+
+
+def _checkpoint_stamp(path: Path) -> datetime | None:
+    """Timestamp embedded in a checkpoint filename, or None when absent or unparsable."""
+    match = _CHECKPOINT_STAMP_RE.search(path.name)
+    if not match:
+        return None
+    try:
+        return datetime.strptime(match.group(1), "%Y%m%dT%H%M%S")
+    except ValueError:
+        return None
 
 
 def _resume_file_label(base_dir: Path, candidate: Path) -> str:
-    """Human-readable label for local resume files in the select box."""
+    """Human-readable label for local resume files in the select box.
+
+    A timestamp leads the label so it stays visible when the select box truncates long
+    filenames (checkpoint names differ only in their trailing timestamp). Checkpoints use
+    the timestamp embedded in their filename; other files use their modification time.
+    """
     try:
-        rel = candidate.relative_to(base_dir)
-        return str(rel)
+        name = str(candidate.relative_to(base_dir))
     except ValueError:
-        return str(candidate)
+        name = str(candidate)
+
+    stamp = _checkpoint_stamp(candidate)
+    if stamp is not None:
+        return f"{stamp.strftime('%Y-%m-%d %H:%M:%S')} · {name}"
+
+    try:
+        mtime = datetime.fromtimestamp(candidate.stat().st_mtime).strftime("%Y-%m-%d %H:%M:%S")
+    except OSError:
+        return name
+    return f"{mtime} · {name}"
 
 
 def _records_from_df_task(df_task: pd.DataFrame) -> list[QCRecord]:
@@ -288,7 +332,7 @@ def _show_import_confirmation_dialog(
         else:
             st.subheader(INFO_MESSAGES["preview_header"])
             st.caption(f"Showing records for workflow: **{payload['filter_label']}**")
-            st.dataframe(payload["preview_df"], width="stretch")
+            st.dataframe(payload["preview_df"].head(PREVIEW_DF_ROWS), width="stretch")
 
         col_btn1, col_btn2 = st.columns(2)
         with col_btn1:
@@ -568,6 +612,7 @@ def _display_csv_upload(
         if selected_label != "(none)":
             selected_index = file_labels.index(selected_label)
             selected_local_path = local_resume_files[selected_index]
+            st.caption(f"Selected: `{selected_local_path.name}`")
             load_selected_local_file = st.button("📂 Load Selected Output File", key="load_selected_output_file", width="stretch")
     elif local_output_dir:
         st.caption(f"No status/checkpoint TSV files found in output directory: {local_output_dir}")

@@ -1,0 +1,32 @@
+{
+  "filter": {"pipeline": "fmriprep", "qc_task": "anat_wf_qc"},
+
+  "columns": {
+    "rater_experience": {
+      "Beginner (< 1 year)": "Beginner (< 1 year)",
+      "Intermediate (1-5 years)": "Intermediate (1-5 years)",
+      "Expert (>5 years)": "Expert (>5 years)",
+      "Beginner": "Beginner (< 1 year)",
+      "Intermediate": "Intermediate (1-5 years)",
+      "Expert": "Expert (>5 years)"
+    },
+    "rater_fatigue": {
+      "Not at all": "Not at all",
+      "A bit tired ☕": "A bit tired ☕",
+      "Very tired ☕☕": "Very tired ☕☕",
+      "Not tired": "Not at all",
+      "": "Not at all"
+    },
+    "rater_screen_size": {
+      "14 or less": "14 or less",
+      "15-20": "15-20",
+      "21-25": "21-25",
+      "26-30": "26-30",
+      "31 or above": "31 or above",
+      "Unknown": "Unknown",
+      "24": "21-25",
+      "27": "26-30",
+      "": "Unknown"
+    }
+  }
+}

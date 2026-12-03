@@ -86,7 +86,7 @@ def test_export_qc_results_uses_custom_path_and_sets_success_message(tmp_path):
         pipeline="fmriprep",
         timestamp="2026-09-03 12:00:00",
         rater_id="rater42",
-        rater_experience="Expert (>5 year experience)",
+        rater_experience="Expert (>5 years)",
         rater_fatigue="Not at all",
         final_qc="PASS",
         notes="",
@@ -106,3 +106,36 @@ def test_export_qc_results_uses_custom_path_and_sets_success_message(tmp_path):
     kind, msg = state["_pending_export_msg"]
     assert kind == "success"
     assert str(custom_file) in msg
+
+
+class TestSessionSummarySubjectCounts:
+    """Subject-level stats table on the congratulations page."""
+
+    @staticmethod
+    def _subject_counts(records):
+        from unittest.mock import MagicMock
+
+        from views import congratulations_page
+
+        fake_st = MagicMock()
+        fake_st.columns.return_value = (MagicMock(), MagicMock())
+        with patch.object(congratulations_page, "st", fake_st):
+            congratulations_page._display_session_summary("r1", "task", records)
+        table = fake_st.table.call_args_list[0].args[0]
+        return table.iloc[0].to_dict()
+
+    def test_single_scale_missing_counts_as_all_missing(self):
+        records = [
+            {"final_qc": "MISSING", "ratings": None},
+            {"final_qc": "missing", "ratings": None},
+            {"final_qc": "PASS", "ratings": None},
+            {"final_qc": "", "ratings": None},
+        ]
+        assert self._subject_counts(records) == {"PASS": 1, "All-Missing": 2, "Unrated": 1}
+
+    def test_multifacet_all_missing_shares_the_bucket(self):
+        records = [
+            {"final_qc": "", "ratings": {"a": "MISSING", "b": "MISSING"}},
+            {"final_qc": "MISSING", "ratings": None},
+        ]
+        assert self._subject_counts(records) == {"All-Missing": 2}

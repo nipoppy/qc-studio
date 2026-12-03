@@ -4,7 +4,7 @@ from pathlib import Path
 import re
 import pandas as pd
 import streamlit as st
-from constants import MESSAGES, SUCCESS_MESSAGES, INFO_MESSAGES
+from constants import MESSAGES, SUCCESS_MESSAGES, INFO_MESSAGES, RATING_FILTER_MISSING, RATING_FILTER_UNRATED
 from managers.session_manager import SessionManager
 from utils.path_helpers import sanitize_qc_task_slug
 from utils.export import save_qc_results_to_csv
@@ -296,11 +296,14 @@ def _display_session_summary(
             if status.lower() in {"", "none", "nan"} and isinstance(ratings_map, dict):
                 status = SessionManager.derive_multifacet_final_qc(ratings_map) or ""
             if status.lower() in {"", "none", "nan"}:
-                status = "Unrated"
+                status = RATING_FILTER_UNRATED
+            elif status.lower() in {"missing", RATING_FILTER_MISSING.lower()}:
+                # Same bucket as the sidebar rating filter (SessionManager.rating_filter_category).
+                status = RATING_FILTER_MISSING
             subject_counts[status] = subject_counts.get(status, 0) + 1
 
-        st.write("**Subject-level stats:**")
-        subject_preferred_cols = ["PASS", "FAIL", "UNCERTAIN", "All-Pass", "All-Fail", "All-Uncertain", "Mixed", "Unrated"]
+        st.write("**Subject-level stats (aggregated over facets):**")
+        subject_preferred_cols = ["PASS", "FAIL", "UNCERTAIN", "All-Pass", "All-Fail", "All-Uncertain", "Mixed", "All-Missing", "Unrated"]
         subject_present_cols = [c for c in subject_counts.keys() if c not in subject_preferred_cols]
         subject_cols = [c for c in subject_preferred_cols if c in subject_counts] + sorted(subject_present_cols)
         if not subject_cols:
