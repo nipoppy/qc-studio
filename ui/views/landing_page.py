@@ -16,6 +16,10 @@ from constants import (
     INFO_MESSAGES,
     MIN_MONTAGE_GRID_SIZE,
     MAX_MONTAGE_GRID_SIZE,
+    DEFAULT_PANELS,
+    DEFAULT_MONTAGE_MAX_ROWS,
+    DEFAULT_MONTAGE_MAX_COLS,
+    PANEL_CONFIG,
     QC_DEDUP_KEYS,
     SESSION_KEYS,
 )
@@ -68,6 +72,19 @@ def _maybe_apply_montage_defaults_from_qc_json(
     if cfg.get("montage_max_cols") is not None:
         SessionManager.set_montage_max_cols(cfg["montage_max_cols"])
     st.session_state[applied_key] = qc_task
+
+
+def _reset_display_settings(qc_task: str) -> None:
+    """Restore panel and montage defaults for the current review session."""
+    for panel_name in PANEL_CONFIG:
+        st.session_state.pop(f"landing_panel_{panel_name}", None)
+    for key in ("landing_montage_rows", "landing_montage_cols", "landing_auto_rows", "landing_auto_cols"):
+        st.session_state.pop(key, None)
+
+    SessionManager.set_panel_selection(DEFAULT_PANELS.copy())
+    SessionManager.set_montage_max_rows(DEFAULT_MONTAGE_MAX_ROWS)
+    SessionManager.set_montage_max_cols(DEFAULT_MONTAGE_MAX_COLS)
+    st.session_state[SESSION_KEYS["montage_defaults_applied_qc_task"]] = qc_task
 
 
 def _upload_qc_task_filter_keys(qc_task: str, qc_config_path: str) -> list[str] | None:
@@ -452,6 +469,9 @@ def show_landing_page(
 
     # Middle column: Panel Selection and Montage Settings
     with col2:
+        if st.button("Reset display settings", key="reset_display_settings") is True:
+            _reset_display_settings(qc_task)
+            st.rerun()
         PanelLayoutManager.render_panel_header_with_controls()
         st.divider()
         _display_montage_settings()
@@ -707,8 +727,9 @@ def _display_montage_settings() -> None:
                 value=current_rows if current_rows else MIN_MONTAGE_GRID_SIZE,
                 step=1,
                 help="Maximum number of rows in the montage grid",
+                key="landing_montage_rows",
             )
-            use_auto_rows = st.checkbox("Auto-calculate rows", value=(current_rows is None))
+            use_auto_rows = st.checkbox("Auto-calculate rows", value=(current_rows is None), key="landing_auto_rows")
 
         with col2:
             current_cols = SessionManager.get_montage_max_cols()
@@ -719,8 +740,9 @@ def _display_montage_settings() -> None:
                 value=current_cols if current_cols else MIN_MONTAGE_GRID_SIZE,
                 step=1,
                 help="Maximum number of columns in the montage grid",
+                key="landing_montage_cols",
             )
-            use_auto_cols = st.checkbox("Auto-calculate columns", value=(current_cols is None))
+            use_auto_cols = st.checkbox("Auto-calculate columns", value=(current_cols is None), key="landing_auto_cols")
 
         submit_montage = st.form_submit_button("Apply Montage Settings", width="stretch")
 

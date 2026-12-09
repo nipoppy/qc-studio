@@ -29,6 +29,30 @@ from constants import (
 pytestmark = pytest.mark.integration
 
 
+def test_reset_display_settings_restores_defaults():
+    """An explicit reset clears widget choices and restores saved review settings."""
+    from views.landing_page import _reset_display_settings
+
+    state = {
+        SESSION_KEYS["selected_panels"]: {"niivue": False, "montage": False, "iqm": True},
+        SESSION_KEYS["montage_max_rows"]: 3,
+        SESSION_KEYS["montage_max_cols"]: None,
+        "landing_panel_niivue": False,
+        "landing_montage_rows": 3,
+        "landing_auto_cols": True,
+    }
+    with patch("views.landing_page.st.session_state", state):
+        _reset_display_settings("anat_wf_qc")
+
+    assert state[SESSION_KEYS["selected_panels"]] == DEFAULT_PANELS
+    assert state[SESSION_KEYS["montage_max_rows"]] == DEFAULT_MONTAGE_MAX_ROWS
+    assert state[SESSION_KEYS["montage_max_cols"]] == DEFAULT_MONTAGE_MAX_COLS
+    assert state[SESSION_KEYS["montage_defaults_applied_qc_task"]] == "anat_wf_qc"
+    assert "landing_panel_niivue" not in state
+    assert "landing_montage_rows" not in state
+    assert "landing_auto_cols" not in state
+
+
 def _session_state_dict():
     """Minimal session_state matching SessionManager defaults."""
     return {

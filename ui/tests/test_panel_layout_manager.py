@@ -1,7 +1,27 @@
 """Unit tests for PanelLayoutManager."""
 
+from unittest.mock import patch
+
+from managers import panel_layout_manager
 from managers.panel_layout_manager import PanelLayoutManager
+from managers.session_manager import SessionManager
 from constants import PANEL_CONFIG, NIIVUE_SECONDARY_RATIO, EQUAL_RATIO, RATING_IQM_RATIO
+
+
+def test_landing_panel_controls_restore_saved_selection():
+    """Returning to the landing page must keep the reviewer's panel choices."""
+    saved = {"niivue": False, "montage": True, "iqm": True}
+    with (
+        patch.object(SessionManager, "get_selected_panels", return_value=saved),
+        patch.object(SessionManager, "set_panel_selection") as save_selection,
+        patch.object(panel_layout_manager.st, "subheader"),
+        patch.object(panel_layout_manager.st, "checkbox", side_effect=lambda _label, **kwargs: kwargs["value"]) as checkbox,
+    ):
+        selected = PanelLayoutManager.render_panel_header_with_controls()
+
+    assert selected == saved
+    assert [call.kwargs["value"] for call in checkbox.call_args_list] == [False, True, True]
+    save_selection.assert_called_once_with(saved)
 
 
 class TestPanelLayoutRatios:

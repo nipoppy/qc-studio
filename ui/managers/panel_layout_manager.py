@@ -24,10 +24,16 @@ class PanelLayoutManager:
         st.subheader(MESSAGES["panel_selection_header"])
 
         selected_panels = {}
+        saved_panels = SessionManager.get_selected_panels()
 
         for idx, (panel_name, panel_info) in enumerate(PANEL_CONFIG.items()):
             default = panel_info.get("default", True)
-            selected = st.checkbox(panel_info["label"], value=default, help=panel_info.get("description", ""))
+            selected = st.checkbox(
+                panel_info["label"],
+                value=saved_panels.get(panel_name, default),
+                help=panel_info.get("description", ""),
+                key=f"landing_panel_{panel_name}",
+            )
             selected_panels[panel_name] = selected
 
         SessionManager.set_panel_selection(selected_panels)
