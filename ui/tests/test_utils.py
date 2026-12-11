@@ -637,6 +637,29 @@ class TestScannerMetadataHelpers:
 class TestSaveQcResultsToCsv:
     """Test save_qc_results_to_csv function."""
 
+    def test_appending_preserves_existing_string_values(self, temp_dir):
+        """Appending a row must not reinterpret prior IDs or notes as numbers/NA."""
+        output_file = temp_dir / "output.tsv"
+
+        def record(participant_id, rater_id, notes):
+            return {
+                "pipeline": "fmriprep",
+                "qc_task": "T1w",
+                "participant_id": participant_id,
+                "session_id": "ses-01",
+                "rater_id": rater_id,
+                "notes": notes,
+                "final_qc": "PASS",
+            }
+
+        save_qc_results_to_csv(output_file, [record("sub-001", "001", "NA")])
+        save_qc_results_to_csv(output_file, [record("sub-002", "002", "second")])
+
+        df = pd.read_csv(output_file, sep="\t", dtype=str, keep_default_na=False)
+        first = df.loc[df["participant_id"] == "sub-001"].iloc[0]
+        assert first["rater_id"] == "001"
+        assert first["notes"] == "NA"
+
     def test_save_qc_records_to_csv(self, temp_dir, qc_record_sample):
         """Test saving QC records to CSV."""
         output_file = temp_dir / "output.tsv"
