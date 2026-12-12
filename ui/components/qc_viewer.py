@@ -1366,6 +1366,21 @@ def _display_qc_pagination_controls(
         session_id=session_id,
     )
 
+    if st.button(
+        MESSAGES["save_rating_button"],
+        width="stretch",
+        key="save_rating",
+        help=MESSAGES["save_rating_help"],
+    ):
+        _save_current_page_qc_state(participant_id, session_id, qc_pipeline, qc_tasks)
+        if SessionManager.is_autoplay_enabled():
+            SessionManager.set_autoplay_enabled(False)
+            SessionManager.set_autoplay_start_time(0.0)
+        if any(SessionManager.get_qc_record_for_participant(participant_id, session_id, task) for task in qc_tasks):
+            st.success(MESSAGES["save_rating_success"])
+        else:
+            st.info(MESSAGES["save_rating_empty"])
+
     _render_next_page_button(
         next_page,
         participant_id=participant_id,

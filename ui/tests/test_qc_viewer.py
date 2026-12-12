@@ -1306,6 +1306,53 @@ class TestDisplayQcPagination:
 
         return fake_button
 
+    def test_save_rating_keeps_current_subject_and_shows_confirmation(self, autoplay_session_state, monkeypatch):
+        state, mock_rerun = autoplay_session_state
+        state[_rating_widget_key("anat_wf_qc", 0)] = "PASS"
+        monkeypatch.setattr(st, "button", self._button_returns_true_for("save_rating"))
+        mock_success = MagicMock()
+        monkeypatch.setattr(st, "success", mock_success)
+
+        qc_viewer_module._display_qc_pagination_controls(
+            current_page=1,
+            total_participants=3,
+            participant_id="sub-CMH0001",
+            session_id="ses-01",
+            qc_pipeline="fmriprep",
+            qc_tasks=["anat_wf_qc"],
+        )
+
+        saved = SessionManager.get_qc_record_for_participant("sub-CMH0001", "ses-01", "anat_wf_qc")
+        assert saved.final_qc == "PASS"
+        assert state["current_page"] == 1
+        assert state["autoplay_enabled"] is False
+        mock_rerun.assert_not_called()
+        mock_success.assert_called_once()
+
+    def test_save_rating_without_a_selection_does_not_claim_success(self, autoplay_session_state, monkeypatch):
+        state, mock_rerun = autoplay_session_state
+        state["autoplay_enabled"] = False
+        monkeypatch.setattr(st, "button", self._button_returns_true_for("save_rating"))
+        mock_success = MagicMock()
+        mock_info = MagicMock()
+        monkeypatch.setattr(st, "success", mock_success)
+        monkeypatch.setattr(st, "info", mock_info)
+
+        qc_viewer_module._display_qc_pagination_controls(
+            current_page=1,
+            total_participants=3,
+            participant_id="sub-CMH0001",
+            session_id="ses-01",
+            qc_pipeline="fmriprep",
+            qc_tasks=["anat_wf_qc"],
+        )
+
+        assert SessionManager.get_qc_record_for_participant("sub-CMH0001", "ses-01", "anat_wf_qc") is None
+        assert state["current_page"] == 1
+        mock_rerun.assert_not_called()
+        mock_success.assert_not_called()
+        mock_info.assert_called_once()
+
     def test_pause_button_disables_autoplay(self, autoplay_session_state, monkeypatch):
         """Clicking the pause button should disable autoplay and not advance the page."""
         state, mock_rerun = autoplay_session_state
