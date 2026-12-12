@@ -166,11 +166,14 @@ def save_qc_results_to_csv(out_file, qc_records, drop_duplicates=True):
         "rating_value",
         "notes",
     ]
-
     if out_file.exists():
-        df_existing = pd.read_csv(out_file, sep="\t")
+        df_existing = pd.read_csv(
+            out_file,
+            sep="\t",
+            dtype=str,
+            keep_default_na=False,
+        )
         df = pd.concat([df_existing, df], ignore_index=True)
-
     # Align column order and fill missing cells (e.g. legacy files with different column order).
     for col in expected_columns:
         if col not in df.columns:

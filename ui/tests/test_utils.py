@@ -617,6 +617,44 @@ class TestSaveQcResultsToCsv:
         assert set(df["facet"].tolist()) == {"frontal", "parietal", "temporal", "occipital"}
         assert set(df["rating_value"].tolist()) == {"PASS", "FAIL", "UNCERTAIN"}
 
+    def test_append_preserves_leading_zeros_in_rater_id(self, temp_dir, qc_record_sample):
+        """Appending records must not change existing rater IDs."""
+        output_file = temp_dir / "rater_ids.tsv"
+
+        first = qc_record_sample.model_copy(update={"rater_id": "001"})
+        second = qc_record_sample.model_copy(
+            update={
+                "participant_id": "sub-CMH0002",
+                "rater_id": "002",
+            }
+        )
+
+        save_qc_results_to_csv(output_file, [first], drop_duplicates=False)
+        save_qc_results_to_csv(output_file, [second], drop_duplicates=False)
+
+        df = pd.read_csv(output_file, sep="\t", dtype=str, keep_default_na=False)
+
+        assert list(df["rater_id"]) == ["001", "002"]
+
+    def test_append_preserves_literal_na_in_notes(self, temp_dir, qc_record_sample):
+        """Appending records must not erase literal NA notes."""
+        output_file = temp_dir / "notes.tsv"
+
+        first = qc_record_sample.model_copy(update={"notes": "NA"})
+        second = qc_record_sample.model_copy(
+            update={
+                "participant_id": "sub-CMH0002",
+                "notes": "Looks good",
+            }
+        )
+
+        save_qc_results_to_csv(output_file, [first], drop_duplicates=False)
+        save_qc_results_to_csv(output_file, [second], drop_duplicates=False)
+
+        df = pd.read_csv(output_file, sep="\t", dtype=str, keep_default_na=False)
+
+        assert list(df["notes"]) == ["NA", "Looks good"]
+
 
 class TestInferBidsFolderFromPath:
     """Test _infer_bids_folder_from_path - shared by load_scanner_metadata
