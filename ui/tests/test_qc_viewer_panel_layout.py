@@ -7,6 +7,9 @@ Kept separate from test_qc_viewer.py, which currently fails to collect
 from unittest.mock import MagicMock, patch
 
 import pytest
+import streamlit
+from packaging.version import Version
+from streamlit.testing.v1 import AppTest
 
 from components import qc_viewer
 from managers.session_manager import SessionManager
@@ -57,8 +60,7 @@ def test_niivue_secondary_panel_renders_panel_caption():
 
     with (
         patch.object(qc_viewer, "st", mock_st),
-        patch.object(qc_viewer, "_get_or_render_niivue_config", return_value=MagicMock()),
-        patch.object(qc_viewer.NiivueViewerManager, "render_viewer", MagicMock()),
+        patch.object(qc_viewer, "_display_niivue_with_controls"),
     ):
         qc_viewer._display_niivue_with_secondary_panel(
             dataset_dir="/data",
@@ -71,6 +73,35 @@ def test_niivue_secondary_panel_renders_panel_caption():
         )
 
     assert any(call.args[0] == "3D MRI (Niivue)" for call in mock_st.caption.call_args_list)
+
+
+@pytest.mark.parametrize("with_montage", [False, True])
+def test_niivue_setting_updates_viewer_in_its_own_fragment(with_montage):
+    def app(with_montage):
+        import streamlit as st
+        from components import qc_viewer
+
+        st.session_state.page_runs = st.session_state.get("page_runs", 0) + 1
+        config = {"overlay_mri_image_path": "mask.nii.gz"}
+        if with_montage:
+            qc_viewer._display_niivue_with_secondary_panel(".", {"montage": True}, config)
+        else:
+            qc_viewer._display_niivue_full_width(".", config)
+
+    with (
+        patch.object(qc_viewer, "_display_montage_panel"),
+        patch.object(qc_viewer.NiivueViewerManager, "render_viewer") as viewer,
+    ):
+        at = AppTest.from_function(app, args=(with_montage,)).run()
+        assert not at.exception
+        assert viewer.call_args.args[2].show_overlay
+
+        at.selectbox(key="niivue_ctrl_view_mode_default").select("axial").run()
+        assert not at.exception
+        assert viewer.call_args.args[2].view_mode == "axial"
+        # Older AppTest versions always run the full script on widget changes.
+        if Version(streamlit.__version__) >= Version("1.68"):
+            assert at.session_state.page_runs == 1
 
 
 def test_montage_and_iqm_both_render_when_no_niivue_image(patched_layout):
