@@ -375,10 +375,8 @@ class TestNiftiCache:
             patch.object(mgr, "niivue_viewer", viewer),
             patch.object(mgr, "read_nifti_bytes_for_niivue", wraps=mgr.read_nifti_bytes_for_niivue) as reader,
         ):
-            # st.fragment skips its body outside a script run; call the undecorated function.
-            render = NiivueViewerManager.render_viewer.__wrapped__
             for _ in range(3):
-                render(str(tmp_path), qc_config, config, "sub-01", "ses-01")
+                NiivueViewerManager.render_viewer(str(tmp_path), qc_config, config, "sub-01", "ses-01")
 
         # Two files, each read once across three reruns.
         assert reader.call_count == 2

@@ -703,16 +703,12 @@ class TestQcViewerLayout:
         assert True
 
     @patch("components.qc_viewer.display_iqm_distribution_panel")
-    @patch("components.qc_viewer.NiivueViewerManager.render_controls_panel")
-    @patch("components.qc_viewer.NiivueViewerManager.render_viewer")
-    @patch("components.qc_viewer._get_or_render_niivue_config")
+    @patch("components.qc_viewer._display_niivue_with_controls")
     @patch("components.qc_viewer.st")
     def test_secondary_iqm_panel_receives_config_and_ids(
         self,
         mock_st,
-        mock_get_niivue_config,
-        mock_render_viewer,
-        mock_render_controls,
+        mock_niivue,
         mock_display_iqm,
     ):
         """Test that the IQM panel is forwarded qc_config/ids/dataset_dir.
@@ -727,8 +723,6 @@ class TestQcViewerLayout:
         viewer_col = MagicMock()
         panel_col = MagicMock()
         mock_st.columns.return_value = (viewer_col, panel_col)
-        mock_st.expander.return_value = MagicMock()
-        mock_get_niivue_config.return_value = MagicMock()
 
         qc_config = {"base_mri_image_path": "sub-01_T1w.nii.gz"}
 

@@ -101,11 +101,12 @@ class NiivueViewerManager:
     """Manages Niivue viewer rendering and configuration."""
 
     @staticmethod
-    def render_controls_panel(state_suffix: str = "") -> NiivueViewerConfig:
+    def render_controls_panel(state_suffix: str = "", has_overlay: bool = False) -> NiivueViewerConfig:
         """Render Niivue controls panel and return configuration.
 
         Args:
             state_suffix: If set, persist config under ``niivue_config_<suffix>`` (multi-task pages).
+            has_overlay: Show the overlay by default when the task defines one.
         """
         st.header(MESSAGES["niivue_controls_header"])
 
@@ -119,7 +120,7 @@ class NiivueViewerManager:
         # Overlay toggle - at the top for easy access
         show_overlay = st.checkbox(
             MESSAGES["show_overlay_label"],
-            value=current_config.show_overlay if current_config else False,
+            value=current_config.show_overlay if current_config else has_overlay,
             key=f"niivue_ctrl_show_overlay_{wid}",
         )
 
@@ -154,7 +155,6 @@ class NiivueViewerManager:
             show_overlay=show_overlay,
         )
 
-        # Save updated config to session state so render_viewer uses it on next rerun
         st.session_state[state_key] = new_config
 
         return new_config
@@ -237,7 +237,6 @@ class NiivueViewerManager:
         return viewer_kwargs
 
     @staticmethod
-    @st.fragment()
     def render_viewer(dataset_dir, qc_config, config: NiivueViewerConfig, participant_id: str = None, session_id: str = None, task_suffix: str = ""):
         """Render Niivue viewer in the main viewing area.
 

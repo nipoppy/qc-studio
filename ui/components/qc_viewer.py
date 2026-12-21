@@ -20,8 +20,6 @@ from constants import (
     SUCCESS_MESSAGES,
     INFO_MESSAGES,
     QC_RATINGS,
-    VIEW_MODES,
-    OVERLAY_COLORMAPS,
     RATING_FACET_COLUMNS,
     DEFAULT_QC_RATING_NONE,
 )
@@ -31,7 +29,7 @@ from utils.config import parse_qc_config
 from utils.navigation import request_navigation_rerun
 from utils.path_helpers import sanitize_qc_task_slug
 from utils.export import build_qc_results_dataframe, save_qc_results_to_csv, normalize_note_value
-from managers.niivue_viewer_manager import NiivueViewerManager, NiivueViewerConfig
+from managers.niivue_viewer_manager import NiivueViewerManager
 from managers.session_manager import SessionManager
 from models import QCRecord
 from components.iqm_viewer import _display_iqm_panel as display_iqm_distribution_panel
@@ -389,18 +387,7 @@ def _display_niivue_with_secondary_panel(
     # Left column: Niivue viewer with hidden controls at bottom
     with viewer_col:
         st.caption(MESSAGES["niivue_header"])
-        # Get niivue config from session state or render_controls_panel
-        niivue_config = _get_or_render_niivue_config(
-            task_suffix,
-            has_overlay=bool(qc_config.get("overlay_mri_image_path")),
-        )
-
-        # Render viewer at top
-        NiivueViewerManager.render_viewer(dataset_dir, qc_config, niivue_config, participant_id, session_id, task_suffix=task_suffix)
-
-        # Render controls in expander at bottom
-        with st.expander("🎮 Niivue Controls", expanded=False):
-            NiivueViewerManager.render_controls_panel(state_suffix=task_suffix)
+        _display_niivue_with_controls(dataset_dir, qc_config, participant_id, session_id, task_suffix)
 
     # Right column: Montage or IQM panel
     with panel_col:
@@ -427,38 +414,21 @@ def _display_niivue_full_width(dataset_dir, qc_config, participant_id: str = Non
             participant_id: Current participant ID
             session_id: Current session ID
     """
-    # Get niivue config from session state or render_controls_panel
-    niivue_config = _get_or_render_niivue_config(
-        task_suffix,
-        has_overlay=bool(qc_config.get("overlay_mri_image_path")),
-    )
-
     st.subheader(MESSAGES["niivue_header"])
+    _display_niivue_with_controls(dataset_dir, qc_config, participant_id, session_id, task_suffix)
 
-    # Render viewer at top
-    NiivueViewerManager.render_viewer(dataset_dir, qc_config, niivue_config, participant_id, session_id, task_suffix=task_suffix)
 
-    # Render controls in expander at bottom
+@st.fragment
+def _display_niivue_with_controls(dataset_dir, qc_config, participant_id, session_id, task_suffix):
+    """Update one viewer when its controls change."""
+    viewer = st.container()
     with st.expander("🎮 Niivue Controls", expanded=False):
-        NiivueViewerManager.render_controls_panel(state_suffix=task_suffix)
-
-
-def _get_or_render_niivue_config(state_suffix: str = "", has_overlay: bool = False):
-    """Return NiivueViewerConfig; use per-task session state when ``state_suffix`` is set."""
-    state_key = "niivue_config" if not state_suffix else f"niivue_config_{state_suffix}"
-    if state_key not in st.session_state:
-        default_config = NiivueViewerConfig(
-            view_mode=VIEW_MODES[0],
-            overlay_colormap=OVERLAY_COLORMAPS[0],
-            show_crosshair=False,
-            radiological=False,
-            show_colorbar=True,
-            interpolation=True,
-            show_overlay=has_overlay,
+        config = NiivueViewerManager.render_controls_panel(
+            state_suffix=task_suffix,
+            has_overlay=bool(qc_config.get("overlay_mri_image_path")),
         )
-        st.session_state[state_key] = default_config
-
-    return st.session_state[state_key]
+    with viewer:
+        NiivueViewerManager.render_viewer(dataset_dir, qc_config, config, participant_id, session_id, task_suffix=task_suffix)
 
 
 @st.cache_resource(show_spinner=False, max_entries=MONTAGE_CACHE_MAX_ENTRIES)
