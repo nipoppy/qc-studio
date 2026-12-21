@@ -219,6 +219,16 @@ For [multi-facet tasks](ratings.md), each facet is written as its own row.
 
 Upload a previous `<rater>_<pipeline>_<task>_qc_status.tsv` (CSV and TSV are both accepted) from the landing page.
 
+## Local event logging
+
+Set `QC_STUDIO_LOG_EVENTS=1` before starting Streamlit to print workflow events in the server terminal. For example:
+
+```bash
+QC_STUDIO_LOG_EVENTS=1 streamlit run ui/main.py --server.port=8501 -- [flags]
+```
+
+In PowerShell, set `$env:QC_STUDIO_LOG_EVENTS = "1"` before running the usual `streamlit run` command. Logging is off by default. Events include resolved run counts, page transitions, QC saves, export and deduplication counts, completion, and missing montages. They contain no participant IDs, file paths, ratings, or notes.
+
 ## See also
 
 - [Quickstart](../overview/quickstart.md) — the flags in context, running a demo.

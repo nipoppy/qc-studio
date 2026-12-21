@@ -19,6 +19,7 @@ from managers.session_manager import SessionManager
 from constants import SESSION_KEYS, DEFAULT_QC_RATING, DEFAULT_QC_RATING_OPTIONS
 from views.sidebar_cohort_nav import render_sidebar_cohort_subjects
 from utils.path_helpers import sanitize_qc_task_slug
+from utils.event_log import log_event
 from utils.cohort import (
     build_qc_cohort,
     parse_session_list,
@@ -135,6 +136,12 @@ def get_cli_run_context():
     if str(qc_task).strip().lower() == "all" and len(qc_tasks) == 1:
         # "all" with a single task is that task; avoid all-tasks mode file naming.
         qc_task = qc_tasks[0]
+    log_event(
+        "run_context_resolved",
+        pages=total_participants,
+        tasks=len(qc_tasks),
+        resumed=bool(stored_cohort),
+    )
     return {
         "dataset_dir": args.dataset_dir,
         "participant_list": args.participant_list,

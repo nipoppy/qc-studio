@@ -31,6 +31,7 @@ from utils.config import parse_qc_config
 from utils.navigation import request_navigation_rerun
 from utils.path_helpers import sanitize_qc_task_slug
 from utils.export import build_qc_results_dataframe, save_qc_results_to_csv, normalize_note_value
+from utils.event_log import log_event
 from managers.niivue_viewer_manager import NiivueViewerManager, NiivueViewerConfig
 from managers.session_manager import SessionManager
 from models import QCRecord
@@ -532,6 +533,7 @@ def _display_montage_panel(dataset_dir, qc_config) -> None:
             filename, data = ordered_items[0]
             _render_image(data, filename)
     else:
+        log_event("montage_missing")
         st.info(ERROR_MESSAGES["montage_not_found"])
 
 
@@ -1262,6 +1264,7 @@ def _render_previous_page_button(target_page: int) -> None:
         help=MESSAGES["nav_tooltip_previous"],
     ):
         SessionManager.set_current_page(target_page)
+        log_event("navigation_previous", page=target_page)
         if SessionManager.is_autoplay_enabled():
             SessionManager.set_autoplay_start_time(time.time())
         request_navigation_rerun(st)
@@ -1285,6 +1288,7 @@ def _render_next_page_button(
         key="pag_next",
         help=MESSAGES["nav_tooltip_next"],
     ):
+        previous_page = SessionManager.get_current_page()
         _record_all_qc_tasks(participant_id, session_id, qc_pipeline, qc_tasks)
 
         if target_page is not None:
@@ -1313,6 +1317,8 @@ def _render_next_page_button(
 
         if SessionManager.is_autoplay_enabled():
             SessionManager.set_autoplay_start_time(time.time())
+        current_page = SessionManager.get_current_page()
+        log_event("navigation_next", from_page=previous_page, to_page=current_page, blocked=current_page == previous_page)
         request_navigation_rerun(st)
 
 
@@ -1482,6 +1488,7 @@ def _save_qc_record(
                 saved_paths.append(Path(saved_path))
 
         record_count = len(export_rows)
+        log_event("qc_records_saved", records=record_count, files=len(saved_paths))
         unique_participants = len({str(r.participant_id if hasattr(r, "participant_id") else r.get("participant_id", "")) for r in export_rows})
         if len(saved_paths) == 1:
             path_label = saved_paths[0].name
@@ -1509,6 +1516,7 @@ def _save_qc_record(
         cohort_is_complete = SessionManager.all_qc_cohort_pages_complete_for_tasks(qc_tasks, temp_cohort)
 
     if cohort_is_complete and allow_completion_navigation:
+        log_event("cohort_complete", pages=total_participants, tasks=len(qc_tasks))
         SessionManager.set_current_page(total_participants + 1)
         if trigger_rerun:
             request_navigation_rerun(st)

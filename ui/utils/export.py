@@ -6,6 +6,7 @@ This module provides functions for saving QC results to various formats.
 import pandas as pd
 from pathlib import Path
 from constants import QC_DEDUP_KEYS
+from utils.event_log import log_event
 
 
 def normalize_note_value(value):
@@ -149,6 +150,8 @@ def save_qc_results_to_csv(out_file, qc_records, drop_duplicates=True):
     out_file.parent.mkdir(parents=True, exist_ok=True)
 
     df = build_qc_results_dataframe(qc_records)
+    new_rows = len(df)
+    existing_rows = 0
     expected_columns = [
         "pipeline",
         "qc_task",
@@ -169,6 +172,7 @@ def save_qc_results_to_csv(out_file, qc_records, drop_duplicates=True):
 
     if out_file.exists():
         df_existing = pd.read_csv(out_file, sep="\t")
+        existing_rows = len(df_existing)
         df = pd.concat([df_existing, df], ignore_index=True)
 
     # Align column order and fill missing cells (e.g. legacy files with different column order).
@@ -212,5 +216,6 @@ def save_qc_results_to_csv(out_file, qc_records, drop_duplicates=True):
             df = df.sort_values(by=sort_cols, kind="mergesort").reset_index(drop=True)
 
     df.to_csv(out_file, index=False, sep="\t")
+    log_event("export_written", new_rows=new_rows, existing_rows=existing_rows, written_rows=len(df), deduplicated=int(dropped))
 
     return out_file, dropped, dropped_details
