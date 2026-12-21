@@ -9,6 +9,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 import streamlit
 from packaging.version import Version
+from streamlit.runtime.state.safe_session_state import SafeSessionState
 from streamlit.testing.v1 import AppTest
 
 from components import qc_viewer
@@ -91,12 +92,19 @@ def test_niivue_setting_updates_viewer_in_its_own_fragment(with_montage):
     with (
         patch.object(qc_viewer, "_display_montage_panel"),
         patch.object(qc_viewer.NiivueViewerManager, "render_viewer") as viewer,
+        patch.object(SafeSessionState, "register_widget", autospec=True, side_effect=SafeSessionState.register_widget) as register_widget,
     ):
         at = AppTest.from_function(app, args=(with_montage,)).run()
         assert not at.exception
         assert viewer.call_args.args[2].show_overlay
 
-        at.selectbox(key="niivue_ctrl_view_mode_default").select("axial").run()
+        mode = at.selectbox(key="niivue_ctrl_view_mode_default")
+        # Even when AppTest only supports full reruns, Streamlit registers the
+        # fragment that owns each widget. A page-level widget has no fragment ID.
+        metadata = next(call.args[1] for call in register_widget.call_args_list if call.args[1].id == mode.id)
+        assert metadata.fragment_id
+
+        mode.select("axial").run()
         assert not at.exception
         assert viewer.call_args.args[2].view_mode == "axial"
         # Older AppTest versions always run the full script on widget changes.
