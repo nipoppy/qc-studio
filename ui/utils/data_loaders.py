@@ -562,22 +562,16 @@ def _find_bids_metadata_sidecar(
         session_id = f"ses-{session_id}"
 
     def _patterns_for(prefix: str) -> list:
-        patterns = []
+        scope = f"{prefix}{participant_id}"
         if session_id:
-            patterns.extend(
-                [
-                    f"{prefix}{participant_id}/{session_id}/{folder}/*{suffix}*.json",
-                    f"{prefix}{participant_id}/{session_id}/{folder}/*.json",
-                    f"{prefix}{participant_id}/{session_id}/**/*{suffix}*.json",
-                ]
-            )
-        patterns.extend(
-            [
-                f"{prefix}{participant_id}/**/*{suffix}*.json",
-                f"{prefix}{participant_id}/**/{folder}/*.json",
+            scope = f"{scope}/{session_id}"
+            return [
+                f"{scope}/{folder}/*{suffix}*.json",
+                f"{scope}/{folder}/*.json",
+                f"{scope}/**/*{suffix}*.json",
+                f"{scope}/**/{folder}/*.json",
             ]
-        )
-        return patterns
+        return [f"{scope}/**/*{suffix}*.json", f"{scope}/**/{folder}/*.json"]
 
     # Raw BIDS sidecars are the authoritative source when present.
     bids_root = dataset_root / "bids"

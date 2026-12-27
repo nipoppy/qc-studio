@@ -622,6 +622,20 @@ class TestScannerMetadataHelpers:
         assert result["Manufacturer"] == "GE"
         assert result["MagneticFieldStrength"] == 1.5
 
+    @pytest.mark.parametrize("sidecar_root", ["bids", "derivatives/mriqc"])
+    def test_load_scanner_metadata_ignores_other_sessions(self, temp_dir, sidecar_root):
+        image_path = temp_dir / "derivatives/fmriprep/sub-01/ses-02/anat/sub-01_ses-02_T1w.nii.gz"
+        image_path.parent.mkdir(parents=True)
+        image_path.touch()
+        other_visit = temp_dir / sidecar_root / "sub-01/ses-01/anat/sub-01_ses-01_T1w.json"
+        other_visit.parent.mkdir(parents=True)
+        other_visit.write_text(json.dumps({"Manufacturer": "Siemens", "MagneticFieldStrength": 3}))
+
+        result = load_scanner_metadata(image_path)
+
+        assert result["Manufacturer"] == "Unknown"
+        assert result["MagneticFieldStrength"] == "Unknown"
+
     def test_load_scanner_metadata_returns_unknown_when_no_sidecar(self, temp_dir):
         """When no sidecar is available anywhere, return Unknown values."""
         image_path = temp_dir / "derivatives" / "fmriprep" / "sub-99" / "anat" / "sub-99_T1w.nii.gz"
